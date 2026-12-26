@@ -66,6 +66,7 @@ app.post('/webhooks/:slug', express.raw({ type: '*/*' }), (req, res) => {
   res.sendStatus(200);
 });
 
+app.get('/', (req, res) => res.sendFile(__dirname + '/public/home.html'));
 const r = express.Router();
 app.use(express.static(__dirname + '/public', { index: false }));
 app.use('/t/:slug', express.json(), (req, res, next) => {

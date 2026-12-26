@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TableQR</title><link rel="stylesheet" href="/style.css">
+<h1>TableQR</h1><p>Order from your table and pay by QR.</p>
+<h2>Dining in?</h2><p>Scan the QR code on your table to open the menu.</p>
+<h2>Restaurant staff</h2>
+<form id="go"><input name="code" placeholder="Restaurant code, e.g. spice-hut" required><button>Open kitchen</button></form>
+<p id="msg" role="alert"></p>
+<script>
+document.querySelector('#go').onsubmit = async e => {
+  e.preventDefault();
+  const code = encodeURIComponent(e.target.code.value.trim().toLowerCase());
+  const res = await fetch(`/t/${code}/api/menu`);
+  if (res.ok) location.href = `/t/${code}/staff`;
+  else document.querySelector('#msg').textContent = 'No restaurant found with that code. Check the spelling or add the restaurant first.';
+};
+</script>
