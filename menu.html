@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menu</title><link rel="stylesheet" href="/style.css">
+<h1 id="name">Menu</h1><main id="app"></main>
+<footer><button id="pay" disabled>Add dishes to order</button></footer>
+<script>
+const base = location.pathname.match(/^\/t\/[^/]+/)[0], q = new URLSearchParams(location.search), cart = {};
+const $ = s => document.querySelector(s), rs = p => '₹' + (p / 100).toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+let items = [];
+function draw() {
+  $('#app').innerHTML = items.map(i => `<div class="row"><span>${esc(i.name)}<br><small>${rs(i.paise)}</small></span><span><button data-id="${i.id}" data-d="-1">−</button> ${cart[i.id] || 0} <button data-id="${i.id}" data-d="1">+</button></span></div>`).join('') || '<p>The menu is being set up.</p>';
+  const total = items.reduce((s, i) => s + i.paise * (cart[i.id] || 0), 0);
+  $('#pay').disabled = !total; $('#pay').textContent = total ? `Pay ${rs(total)}` : 'Add dishes to order';
+}
+function track(o) {
+  const text = { awaiting_payment: 'Scan to pay', paid: 'Payment received', preparing: 'Being cooked', ready: 'Ready', served: 'Served. Enjoy!' };
+  sessionStorage[base] = JSON.stringify(o);
+  $('footer').hidden = true;
+  $('#app').innerHTML = `<h2 id="st"></h2><img id="qr" src="${esc(o.qr)}" alt="Payment QR"><p>${rs(o.paise)}<br><small>Order ${esc(o.ref)}</small></p>`;
+  const load = async () => {
+    const { status } = await (await fetch(`${base}/api/orders/${o.ref}`)).json();
+    $('#st').textContent = text[status]; $('#qr').hidden = status !== 'awaiting_payment';
+    if (status === 'served') { sessionStorage.removeItem(base); es.close(); }
+  };
+  const es = new EventSource(`${base}/api/orders/${o.ref}/events`);
+  es.onopen = es.onmessage = load;
+}
+$('#app').onclick = e => { const { id, d } = e.target.dataset; if (!id) return; cart[id] = Math.max(0, Math.min(20, (cart[id] || 0) + Number(d))); draw(); };
+$('#pay').onclick = async () => {
+  $('#pay').disabled = true;
+  const res = await fetch(base + '/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table: q.get('table'), sig: q.get('sig'), items: Object.entries(cart).filter(x => x[1]).map(([id, qty]) => ({ id: Number(id), qty })) }) });
+  const o = await res.json().catch(() => ({}));
+  if (!res.ok) { alert(o.error || 'Order failed. Please try again.'); return draw(); }
+  track(o);
+};
+if (sessionStorage[base]) track(JSON.parse(sessionStorage[base]));
+else fetch(base + '/api/menu').then(r => r.json()).then(m => { $('#name').textContent = m.name; items = m.items; draw(); });
+</script>
